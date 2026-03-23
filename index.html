@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Photo Gallery - Login</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="loginContainer" class="container login-container">
+        <div class="login-box">
+            <h1>Photo Gallery</h1>
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="email">Email:</label>
+                    <input type="email" id="email" name="email" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password:</label>
+                    <input type="password" id="password" name="password" required>
+                </div>
+                <p id="loginError" class="login-error hidden" aria-live="polite"></p>
+                <button type="submit" class="btn btn-login">Login</button>
+            </form>
+            <p class="login-hint">Use email `honey1178@gmail.com` and password `Honey123@`.</p>
+        </div>
+    </div>
+
+    <div id="galleryContainer" class="container gallery-container hidden">
+        <div class="gallery-header">
+            <div>
+                <h1>Photo Gallery</h1>
+                <p class="gallery-subtitle">Upload photos and review them from your own collection.</p>
+            </div>
+            <div class="user-info">
+                <span id="userName"></span>
+                <button id="logoutBtn" class="btn btn-logout">Logout</button>
+            </div>
+        </div>
+
+        <p id="emptyState" class="empty-state">No photos uploaded yet. Add images to build your gallery.</p>
+
+        <section id="selectedPhotoPanel" class="selected-photo hidden" aria-live="polite">
+            <img id="selectedPhotoImage" src="" alt="Selected upload preview">
+            <div class="selected-photo-content">
+                <p id="selectedPhotoCount" class="selected-photo-count"></p>
+                <p id="selectedPhotoName" class="selected-photo-name"></p>
+                <p id="selectedPhotoStatus" class="selected-photo-status"></p>
+                <div class="button-group">
+                    <button id="nextBtn" class="btn btn-next">Next</button>
+                    <button id="loveBtn" class="btn btn-love">Love it</button>
+                    <button id="notInterestedBtn" class="btn btn-not-interested">Not Interested</button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
