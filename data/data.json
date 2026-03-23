@@ -1,0 +1,15 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "name": "John Doe",
+      "balance": 5000
+    },
+    {
+      "id": 2,
+      "name": "Jane Smith",
+      "balance": 3000
+    }
+  ],
+  "transactions": []
+}

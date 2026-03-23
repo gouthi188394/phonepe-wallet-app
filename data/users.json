@@ -1,0 +1,22 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "username": "Gouthami",
+      "password": "Honey123",
+      "balance": 50000
+    },
+    {
+      "id": 2,
+      "username": "SBI",
+      "password": "bank",
+      "balance": 0
+    },
+    {
+      "id": 3,
+      "username": "IOB",
+      "password": "bank",
+      "balance": 0
+    }
+  ]
+}

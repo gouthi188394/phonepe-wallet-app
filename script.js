@@ -1,244 +1,392 @@
-const STORAGE_KEY_SESSION = "photoGallery_session";
-const STORAGE_KEY_UPLOADS = "photoGallery_uploads";
-const DEFAULT_FOLDER_PHOTOS = [
-    { id: "folder-1", name: "1st .jpg", src: "1st%20.jpg", reaction: "" },
-    { id: "folder-2", name: "2nd.jpg", src: "2nd.jpg", reaction: "" },
-    { id: "folder-3", name: "3rd.jpg", src: "3rd.jpg", reaction: "" },
-    { id: "folder-4", name: "4th.jpg", src: "4th.jpg", reaction: "" },
-    { id: "folder-5", name: "5th.jpg", src: "5th.jpg", reaction: "" },
-];
+// ==========================================
+// Payment Wallet App - API Helper Functions
+// ==========================================
 
-const loginContainer = document.getElementById("loginContainer");
-const galleryContainer = document.getElementById("galleryContainer");
-const loginForm = document.getElementById("loginForm");
-const logoutBtn = document.getElementById("logoutBtn");
-const userName = document.getElementById("userName");
-const loginError = document.getElementById("loginError");
-const emptyState = document.getElementById("emptyState");
-const selectedPhotoPanel = document.getElementById("selectedPhotoPanel");
-const selectedPhotoImage = document.getElementById("selectedPhotoImage");
-const selectedPhotoCount = document.getElementById("selectedPhotoCount");
-const selectedPhotoName = document.getElementById("selectedPhotoName");
-const selectedPhotoStatus = document.getElementById("selectedPhotoStatus");
-const nextBtn = document.getElementById("nextBtn");
-const loveBtn = document.getElementById("loveBtn");
-const notInterestedBtn = document.getElementById("notInterestedBtn");
+const API_BASE_URL = 'http://localhost:3000';
 
-const VALID_EMAIL = "honey1178@gmail.com";
-const VALID_PASSWORD = "Honey123@";
+function getApiErrorMessage(error, fallback = 'Request failed') {
+  if (error && error.name === 'TypeError') {
+    return `Cannot connect to backend at ${API_BASE_URL}. Make sure the server is running on port 3000.`;
+  }
 
-let uploads = [];
-let currentPhotoIndex = 0;
+  if (error && error.message) {
+    return error.message;
+  }
 
-function init() {
-    attachEventListeners();
-    loadUploads();
-    restoreSession();
-    renderViewer();
+  return fallback;
 }
 
-function attachEventListeners() {
-    loginForm.addEventListener("submit", handleLogin);
-    logoutBtn.addEventListener("click", logout);
-    nextBtn.addEventListener("click", showNextPhoto);
-    loveBtn.addEventListener("click", () => updatePhotoReaction("loved"));
-    notInterestedBtn.addEventListener("click", () => updatePhotoReaction("not_interested"));
+async function parseJsonResponse(response) {
+  const text = await response.text();
+
+  if (!text) {
+    return {};
+  }
+
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new Error('Server returned an invalid JSON response');
+  }
 }
 
-function handleLogin(event) {
-    event.preventDefault();
+// ==========================================
+// 1. LOGIN API
+// ==========================================
+async function loginUser(username, password) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        username: username,
+        password: password
+      })
+    });
 
-    const email = document.getElementById("email").value.trim();
-    const password = document.getElementById("password").value.trim();
+    const data = await parseJsonResponse(response);
 
-    if (!email || !password) {
-        setLoginError("Enter both email and password.");
-        return;
+    if (response.ok) {
+      // Store user data in localStorage
+      localStorage.setItem('userId', data.userId);
+      localStorage.setItem('username', data.username);
+      localStorage.setItem('balance', data.balance);
+      return { success: true, data: data };
+    } else {
+      return { success: false, error: data.error };
     }
+  } catch (error) {
+    console.error('Login error:', error);
+    return { success: false, error: getApiErrorMessage(error, 'Login request failed') };
+  }
+}
 
-    if (!isValidLogin(email, password)) {
-        setLoginError("Invalid email or password.");
-        return;
+// ==========================================
+// 2. GET BALANCE API
+// ==========================================
+async function getBalance(userId) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/balance?userId=${userId}`);
+    const data = await parseJsonResponse(response);
+
+    if (response.ok) {
+      return { success: true, data: data };
+    } else {
+      return { success: false, error: data.error };
     }
-
-    clearLoginError();
-    localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify({ email }));
-    login(email);
+  } catch (error) {
+    console.error('Get balance error:', error);
+    return { success: false, error: getApiErrorMessage(error, 'Balance request failed') };
+  }
 }
 
-function restoreSession() {
-    const session = localStorage.getItem(STORAGE_KEY_SESSION);
+// ==========================================
+// 3. SEND MONEY API
+// ==========================================
+async function sendMoney(senderId, recipientId, amount) {
+  // Validate inputs
+  if (!senderId || !recipientId || !amount) {
+    return { success: false, error: 'Missing required fields' };
+  }
 
-    if (!session) {
-        return;
+  if (parseFloat(amount) <= 0) {
+    return { success: false, error: 'Amount must be greater than 0' };
+  }
+
+  if (parseInt(senderId) === parseInt(recipientId)) {
+    return { success: false, error: 'Cannot send money to yourself' };
+  }
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/send`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        senderId: parseInt(senderId),
+        recipientId: parseInt(recipientId),
+        amount: parseFloat(amount)
+      })
+    });
+
+    const data = await parseJsonResponse(response);
+
+    if (response.ok) {
+      // Update balance in localStorage
+      localStorage.setItem('balance', data.senderNewBalance);
+      return { success: true, data: data };
+    } else {
+      return { success: false, error: data.error };
     }
+  } catch (error) {
+    console.error('Send money error:', error);
+    return { success: false, error: getApiErrorMessage(error, 'Send money request failed') };
+  }
+}
 
-    try {
-        const { email } = JSON.parse(session);
-        if (email === VALID_EMAIL) {
-            login(email);
-        } else {
-            localStorage.removeItem(STORAGE_KEY_SESSION);
-        }
-    } catch (error) {
-        localStorage.removeItem(STORAGE_KEY_SESSION);
+// ==========================================
+// 4. GET TRANSACTIONS API
+// ==========================================
+async function getTransactions(userId) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/transactions?userId=${userId}`);
+    const data = await parseJsonResponse(response);
+
+    if (response.ok) {
+      return { success: true, data: data };
+    } else {
+      return { success: false, error: data.error };
     }
+  } catch (error) {
+    console.error('Get transactions error:', error);
+    return { success: false, error: getApiErrorMessage(error, 'Transaction history request failed') };
+  }
 }
 
-function login(email) {
-    clearLoginError();
-    userName.textContent = `Welcome, ${email}`;
-    loginContainer.classList.add("hidden");
-    galleryContainer.classList.remove("hidden");
+// ==========================================
+// 5. UI UPDATE FUNCTIONS
+// ==========================================
+
+/**
+ * Update balance display on UI
+ * @param {number} balance - New balance amount
+ * @param {string} elementId - ID of element to update (default: 'balanceAmount')
+ */
+function updateBalanceUI(balance, elementId = 'balanceAmount') {
+  const element = document.getElementById(elementId);
+  if (element) {
+    element.textContent = `₹${parseFloat(balance).toFixed(2)}`;
+  }
 }
 
-function logout() {
-    localStorage.removeItem(STORAGE_KEY_SESSION);
-    loginForm.reset();
-    loginContainer.classList.remove("hidden");
-    galleryContainer.classList.add("hidden");
-    document.getElementById("email").focus();
-}
+/**
+ * Display transactions on UI
+ * @param {array} transactions - Array of transaction objects
+ * @param {string} userId - Current user ID
+ * @param {string} elementId - ID of container element (default: 'transactionsList')
+ */
+function displayTransactionsUI(transactions, userId, elementId = 'transactionsList') {
+  const container = document.getElementById(elementId);
+  
+  if (!container) return;
 
-function isValidLogin(email, password) {
-    return email === VALID_EMAIL && password === VALID_PASSWORD;
-}
-
-function setLoginError(message) {
-    loginError.textContent = message;
-    loginError.classList.remove("hidden");
-}
-
-function clearLoginError() {
-    loginError.textContent = "";
-    loginError.classList.add("hidden");
-}
-
-function loadUploads() {
-    const savedUploads = localStorage.getItem(STORAGE_KEY_UPLOADS);
-
-    if (!savedUploads) {
-        uploads = [...DEFAULT_FOLDER_PHOTOS];
-        currentPhotoIndex = 0;
-        return;
-    }
-
-    try {
-        uploads = JSON.parse(savedUploads);
-        mergeDefaultFolderPhotos();
-        currentPhotoIndex = 0;
-    } catch (error) {
-        uploads = [...DEFAULT_FOLDER_PHOTOS];
-        currentPhotoIndex = 0;
-        localStorage.removeItem(STORAGE_KEY_UPLOADS);
-    }
-}
-
-function saveUploads() {
-    localStorage.setItem(STORAGE_KEY_UPLOADS, JSON.stringify(uploads));
-}
-
-function mergeDefaultFolderPhotos() {
-    const existingIds = new Set(uploads.map((photo) => photo.id));
-    const missingDefaults = DEFAULT_FOLDER_PHOTOS.filter((photo) => !existingIds.has(photo.id));
-    if (missingDefaults.length) {
-        uploads = [...uploads, ...missingDefaults];
-    }
-}
-
-function renderViewer() {
-    emptyState.classList.toggle("hidden", uploads.length > 0);
-    renderSelectedPhoto();
-}
-
-function renderSelectedPhoto() {
-    const selectedPhoto = uploads[currentPhotoIndex];
-
-    if (!selectedPhoto) {
-        selectedPhotoPanel.classList.add("hidden");
-        return;
-    }
-
-    selectedPhotoPanel.classList.remove("hidden");
-    selectedPhotoImage.src = selectedPhoto.src;
-    selectedPhotoImage.alt = selectedPhoto.name;
-    selectedPhotoCount.textContent = `Photo ${currentPhotoIndex + 1} of ${uploads.length}`;
-    selectedPhotoName.textContent = selectedPhoto.name;
-    selectedPhotoStatus.textContent = `Status: ${formatReaction(selectedPhoto.reaction)}`;
-    selectedPhotoStatus.className = `selected-photo-status ${reactionClass(selectedPhoto.reaction)}`.trim();
-}
-
-function updatePhotoReaction(reaction) {
-    if (!uploads[currentPhotoIndex]) {
-        return;
-    }
-
-    uploads[currentPhotoIndex].reaction = reaction;
-    saveUploads();
-    renderViewer();
-    showFeedback(reaction === "loved" ? "Marked as loved" : "Marked as not interested");
-}
-
-function showNextPhoto() {
-    if (!uploads.length) {
-        return;
-    }
-
-    currentPhotoIndex = (currentPhotoIndex + 1) % uploads.length;
-    renderViewer();
-}
-
-function formatReaction(reaction) {
-    if (reaction === "loved") {
-        return "Loved";
-    }
-
-    if (reaction === "not_interested") {
-        return "Not Interested";
-    }
-
-    return "No reaction yet";
-}
-
-function reactionClass(reaction) {
-    if (reaction === "loved") {
-        return "status-loved";
-    }
-
-    if (reaction === "not_interested") {
-        return "status-skipped";
-    }
-
-    return "";
-}
-
-function escapeHtml(value) {
-    return value
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
-}
-
-function showFeedback(message) {
-    const feedback = document.createElement("div");
-    feedback.textContent = message;
-    feedback.style.cssText = `
-        position: fixed;
-        top: 18px;
-        right: 18px;
-        padding: 12px 18px;
-        border-radius: 12px;
-        background: rgba(47, 42, 36, 0.92);
-        color: #fff;
-        font-weight: 700;
-        z-index: 1000;
-        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+  // If no transactions, show empty state
+  if (!transactions || transactions.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-state-icon">📭</div>
+        <p>No transactions yet</p>
+      </div>
     `;
+    return;
+  }
 
-    document.body.appendChild(feedback);
-    setTimeout(() => feedback.remove(), 1800);
+  // Clear container
+  container.innerHTML = '';
+
+  // Sort transactions by newest first
+  const sortedTransactions = transactions.sort((a, b) => 
+    new Date(b.timestamp) - new Date(a.timestamp)
+  );
+
+  // Display each transaction
+  sortedTransactions.forEach(transaction => {
+    const isSent = transaction.senderId === parseInt(userId);
+    const otherUserId = isSent ? transaction.recipientId : transaction.senderId;
+    const amount = transaction.amount;
+    const date = new Date(transaction.timestamp);
+
+    const transactionDiv = document.createElement('div');
+    transactionDiv.className = 'transaction-item';
+    transactionDiv.innerHTML = `
+      <div class="transaction-info">
+        <div class="transaction-type">
+          ${isSent ? '✈️ Sent to User' : '📥 Received from User'} #${otherUserId}
+        </div>
+        <div class="transaction-date">
+          ${date.toLocaleDateString()} at ${date.toLocaleTimeString()}
+        </div>
+      </div>
+      <div class="transaction-amount">
+        <div class="${isSent ? 'amount-sent' : 'amount-received'}">
+          ${isSent ? '-' : '+'}₹${amount.toFixed(2)}
+        </div>
+      </div>
+    `;
+    container.appendChild(transactionDiv);
+  });
 }
 
-init();
+/**
+ * Show error message on UI
+ * @param {string} message - Error message text
+ * @param {string} elementId - ID of error message element
+ */
+function showErrorUI(message, elementId = 'errorMessage') {
+  const element = document.getElementById(elementId);
+  if (element) {
+    element.textContent = message;
+    element.style.display = 'block';
+  }
+}
+
+/**
+ * Show success message on UI
+ * @param {string} message - Success message text
+ * @param {string} elementId - ID of success message element
+ */
+function showSuccessUI(message, elementId = 'successMessage') {
+  const element = document.getElementById(elementId);
+  if (element) {
+    element.textContent = message;
+    element.style.display = 'block';
+  }
+}
+
+/**
+ * Clear message from UI
+ * @param {string} elementId - ID of message element
+ */
+function clearMessageUI(elementId = 'errorMessage') {
+  const element = document.getElementById(elementId);
+  if (element) {
+    element.style.display = 'none';
+    element.textContent = '';
+  }
+}
+
+// ==========================================
+// 6. AUTHENTICATION HELPERS
+// ==========================================
+
+/**
+ * Check if user is logged in
+ * @returns {boolean} True if user is logged in
+ */
+function isUserLoggedIn() {
+  return localStorage.getItem('userId') && localStorage.getItem('username');
+}
+
+/**
+ * Get current user data from localStorage
+ * @returns {object} User data object with userId, username, balance
+ */
+function getCurrentUser() {
+  return {
+    userId: localStorage.getItem('userId'),
+    username: localStorage.getItem('username'),
+    balance: parseFloat(localStorage.getItem('balance')) || 0
+  };
+}
+
+/**
+ * Clear user session
+ */
+function clearSession() {
+  localStorage.removeItem('userId');
+  localStorage.removeItem('username');
+  localStorage.removeItem('balance');
+}
+
+/**
+ * Logout and redirect to login page
+ */
+function logout() {
+  clearSession();
+  window.location.href = 'login.html';
+}
+
+// ==========================================
+// 7. UTILITY FUNCTIONS
+// ==========================================
+
+/**
+ * Format currency display
+ * @param {number} amount - Amount to format
+ * @param {string} currency - Currency symbol (default: '₹')
+ * @returns {string} Formatted currency string
+ */
+function formatCurrency(amount, currency = '₹') {
+  return `${currency}${parseFloat(amount).toFixed(2)}`;
+}
+
+/**
+ * Format date and time
+ * @param {string} dateString - ISO date string
+ * @returns {string} Formatted date and time
+ */
+function formatDateTime(dateString) {
+  const date = new Date(dateString);
+  return `${date.toLocaleDateString()} at ${date.toLocaleTimeString()}`;
+}
+
+/**
+ * Toggle loader visibility
+ * @param {boolean} show - True to show loader, false to hide
+ * @param {string} elementId - ID of loader element
+ */
+function toggleLoader(show, elementId = 'loader') {
+  const element = document.getElementById(elementId);
+  if (element) {
+    element.style.display = show ? 'block' : 'none';
+  }
+}
+
+/**
+ * Enable/disable form button
+ * @param {string} buttonId - ID of button element
+ * @param {boolean} disabled - True to disable, false to enable
+ */
+function setButtonState(buttonId, disabled) {
+  const button = document.getElementById(buttonId);
+  if (button) {
+    button.disabled = disabled;
+  }
+}
+
+/**
+ * Check if amount is valid
+ * @param {number} amount - Amount to validate
+ * @param {number} maxAmount - Maximum allowed amount (balance)
+ * @returns {object} Validation result { valid: boolean, error: string }
+ */
+function validateAmount(amount, maxAmount = Infinity) {
+  const numAmount = parseFloat(amount);
+
+  if (isNaN(numAmount)) {
+    return { valid: false, error: 'Amount must be a number' };
+  }
+
+  if (numAmount <= 0) {
+    return { valid: false, error: 'Amount must be greater than 0' };
+  }
+
+  if (numAmount > maxAmount) {
+    return { valid: false, error: 'Insufficient balance' };
+  }
+
+  return { valid: true, error: null };
+}
+
+/**
+ * Validate user ID
+ * @param {number} userId - User ID to validate
+ * @param {number} currentUserId - Current user's ID (to prevent self-transfer)
+ * @returns {object} Validation result { valid: boolean, error: string }
+ */
+function validateUserId(userId, currentUserId = null) {
+  const numId = parseInt(userId);
+
+  if (isNaN(numId) || numId <= 0) {
+    return { valid: false, error: 'Invalid user ID' };
+  }
+
+  if (currentUserId && numId === parseInt(currentUserId)) {
+    return { valid: false, error: 'Cannot send money to yourself' };
+  }
+
+  return { valid: true, error: null };
+}

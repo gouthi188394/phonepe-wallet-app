@@ -1,79 +1,149 @@
-# Photo Gallery Web App
+# Payment Wallet App Backend
 
-A stylish web application with a login page and an interactive photo gallery with like/dislike functionality.
+A simple Express.js backend for a payment wallet application with user authentication and money transfer functionality.
 
-## 📋 Features
+## Setup
 
-- **Login Page**: Simple authentication interface (demo mode - accepts any email/password)
-- **Random Photo Display**: Shows random photos from an API
-- **Like/Dislike System**: Rate photos and track your preferences
-- **Persistent Storage**: Your stats and session are saved in browser localStorage
-- **Responsive Design**: Works seamlessly on desktop and mobile devices
-- **Keyboard Shortcuts**: 
-  - `Arrow Right` - Next photo
-  - `Arrow Up` - Like photo
-  - `Arrow Down` - Dislike photo
-
-## 📁 Project Structure
-
-```
-New folder/
-├── index.html    # Main HTML structure
-├── styles.css    # All styling and responsive design
-├── script.js     # JavaScript logic and interactions
-└── README.md     # This file
+### 1. Install dependencies
+```bash
+npm install
 ```
 
-## 🚀 Getting Started
+### 2. Start the server
+```bash
+npm start
+```
 
-1. **Open the Project**:
-   - Simply open `index.html` in any modern web browser
+The server will run on `http://localhost:3000`
 
-2. **Login**:
-   - Enter any email and password (demo mode - no actual authentication required)
-   - Click "Login" to access the gallery
+## API Endpoints
 
-3. **Browse Photos**:
-   - Click **Next Photo** to load a new random photo
-   - Click **👍 Like** to like the current photo
-   - Click **👎 Dislike** to dislike the current photo
-   - View your like/dislike statistics at the bottom
+### 1. Login
+**POST** `/login`
 
-4. **Logout**:
-   - Click the **Logout** button to return to the login page
-   - Your statistics will be saved for the next session
+Request body:
+```json
+{
+  "username": "user1",
+  "password": "pass123"
+}
+```
 
-## 💾 Data Persistence
+Response:
+```json
+{
+  "message": "Login successful",
+  "userId": 1,
+  "username": "user1",
+  "balance": 5000
+}
+```
 
-- **Session**: Your login email is saved in browser localStorage
-- **Statistics**: Like and dislike counts are saved and persist across sessions
-- All data is stored locally in your browser (no server required)
+---
 
-## 🎨 Technologies Used
+### 2. Get Balance
+**GET** `/balance?userId=1`
 
-- **HTML5**: Semantic markup
-- **CSS3**: Modern styling with gradients and animations
-- **JavaScript (ES6+)**: Event handling and DOM manipulation
-- **Picsum Photos API**: Random photo service (no authentication needed)
+Response:
+```json
+{
+  "userId": 1,
+  "username": "user1",
+  "balance": 5000
+}
+```
 
-## 📱 Browser Compatibility
+---
 
-- Chrome/Edge (latest)
-- Firefox (latest)
-- Safari (latest)
-- Mobile browsers (iOS Safari, Chrome Mobile)
+### 3. Send Money
+**POST** `/send`
 
-## 🔧 Customization
+Request body:
+```json
+{
+  "senderId": 1,
+  "recipientId": 2,
+  "amount": 100
+}
+```
 
-- Modify colors in `styles.css` to change the gradient backgrounds
-- Update photo source in `script.js` to use a different photo API
-- Add more features like photo descriptions or sharing functionality
+Response:
+```json
+{
+  "message": "Money sent successfully",
+  "transaction": {
+    "id": 1,
+    "senderId": 1,
+    "recipientId": 2,
+    "amount": 100,
+    "timestamp": "2024-01-15T10:30:00.000Z",
+    "status": "completed"
+  },
+  "senderNewBalance": 4900,
+  "recipientNewBalance": 3100
+}
+```
 
-## 💡 Notes
+---
 
-- This is a demo application for learning purposes
-- No actual server or database is used - all data is local
-- The photo API is free and doesn't require API keys
-- Open browser DevTools (F12) to see localStorage content under "Application" > "Local Storage"
+### 4. Get Transactions
+**GET** `/transactions?userId=1`
 
-Enjoy exploring photos! 📸
+Response:
+```json
+{
+  "userId": 1,
+  "username": "user1",
+  "transactionCount": 2,
+  "transactions": [
+    {
+      "id": 1,
+      "senderId": 1,
+      "recipientId": 2,
+      "amount": 100,
+      "timestamp": "2024-01-15T10:30:00.000Z",
+      "status": "completed"
+    }
+  ]
+}
+```
+
+---
+
+## Test Users
+
+The app comes with 2 demo users:
+
+| Username | Password | Initial Balance |
+|----------|----------|-----------------|
+| user1    | pass123  | 5000            |
+| user2    | pass456  | 3000            |
+
+## Data Storage
+
+All data is stored in JSON files:
+- `data/users.json` - User accounts and balances
+- `data/transactions.json` - Transaction history
+
+## Features
+
+✅ User login with username and password  
+✅ View wallet balance  
+✅ Send money between users  
+✅ View transaction history  
+✅ Automatic balance updates  
+✅ Transaction logging  
+✅ Input validation  
+✅ Error handling  
+
+## Project Structure
+
+```
+.
+├── server.js              # Main Express server
+├── package.json           # Project dependencies
+├── data/
+│   ├── users.json         # User data
+│   └── transactions.json  # Transaction history
+└── README.md              # Documentation
+```
